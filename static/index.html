@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Ingestion API</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #1a1a2e;
+            min-height: 100vh;
+        }
+
+        /* --- Header --- */
+        header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            padding: 28px 0;
+            text-align: center;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+        }
+        header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.5px; }
+        header p { font-size: 0.85rem; color: #a0aec0; margin-top: 4px; }
+
+        .container { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+
+        /* --- Upload Card --- */
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            padding: 28px;
+            margin-bottom: 24px;
+        }
+        .card h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #1a1a2e;
+        }
+
+        /* --- Upload Order Info --- */
+        .info-bar {
+            background: #edf2f7;
+            border-left: 4px solid #4a6cf7;
+            padding: 12px 16px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 24px;
+            font-size: 0.82rem;
+            color: #4a5568;
+            line-height: 1.6;
+        }
+        .info-bar strong { color: #2d3748; }
+
+        /* --- File Type Selector --- */
+        .type-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .type-btn {
+            flex: 1;
+            padding: 14px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            background: #fff;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+            font-size: 0.82rem;
+        }
+        .type-btn:hover { border-color: #4a6cf7; background: #f7f8ff; }
+        .type-btn.active {
+            border-color: #4a6cf7;
+            background: #4a6cf7;
+            color: #fff;
+        }
+        .type-btn .label { font-weight: 600; display: block; margin-bottom: 2px; }
+        .type-btn .sub { font-size: 0.72rem; opacity: 0.7; }
+
+        /* --- Drop Zone --- */
+        .drop-zone {
+            border: 2px dashed #cbd5e0;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #fafbfc;
+            margin-bottom: 20px;
+            position: relative;
+        }
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: #4a6cf7;
+            background: #f0f3ff;
+        }
+        .drop-zone input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .drop-zone .icon {
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .drop-zone .text { color: #718096; font-size: 0.88rem; }
+        .drop-zone .filename {
+            margin-top: 8px;
+            font-weight: 600;
+            color: #4a6cf7;
+            font-size: 0.9rem;
+        }
+
+        /* --- Upload Button --- */
+        .upload-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: #4a6cf7;
+            color: #fff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .upload-btn:hover { background: #3b5de7; }
+        .upload-btn:disabled {
+            background: #cbd5e0;
+            cursor: not-allowed;
+        }
+
+        /* --- Progress Bar --- */
+        .progress-wrap {
+            display: none;
+            margin-bottom: 20px;
+        }
+        .progress-wrap.show { display: block; }
+        .progress-bar {
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-bar .fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4a6cf7, #7c3aed);
+            border-radius: 3px;
+            transition: width 0.3s;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .progress-text {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #718096;
+            margin-top: 8px;
+        }
+
+        /* --- Results --- */
+        .results { display: none; }
+        .results.show { display: block; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            text-align: center;
+            padding: 16px 8px;
+            border-radius: 10px;
+            background: #f7fafc;
+        }
+        .stat-card .num {
+            font-size: 1.6rem;
+            font-weight: 700;
+            display: block;
+        }
+        .stat-card .lbl {
+            font-size: 0.72rem;
+            color: #718096;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 2px;
+        }
+        .stat-card.total .num { color: #2d3748; }
+        .stat-card.success .num { color: #38a169; }
+        .stat-card.failed .num { color: #e53e3e; }
+        .stat-card.time .num { color: #4a6cf7; font-size: 1.2rem; }
+
+        /* --- Error Table --- */
+        .error-section h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #e53e3e;
+        }
+        .error-table-wrap {
+            max-height: 420px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        th {
+            background: #1a1a2e;
+            color: #fff;
+            padding: 10px 14px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        td {
+            padding: 9px 14px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #4a5568;
+        }
+        tr:hover td { background: #f7fafc; }
+        td.row-num { font-weight: 600; color: #e53e3e; }
+        td.col-name { font-weight: 600; color: #2d3748; }
+        td.val { font-family: 'Menlo', 'Monaco', monospace; font-size: 0.75rem; color: #718096; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        td.reason { color: #4a5568; max-width: 300px; }
+
+        /* --- Supervisor Warning Badge --- */
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        .badge.warn { background: #fefcbf; color: #975a16; }
+
+        /* --- Success Banner --- */
+        .success-banner {
+            background: linear-gradient(135deg, #f0fff4, #c6f6d5);
+            border: 1px solid #9ae6b4;
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .success-banner .check { font-size: 1.5rem; }
+        .success-banner .msg { font-weight: 600; color: #276749; font-size: 0.9rem; }
+        .success-banner .detail { color: #38a169; font-size: 0.8rem; }
+
+        /* --- Error banner for full failure --- */
+        .error-banner {
+            background: linear-gradient(135deg, #fff5f5, #fed7d7);
+            border: 1px solid #feb2b2;
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+        }
+        .error-banner .msg { font-weight: 600; color: #9b2c2c; font-size: 0.9rem; }
+
+        /* --- Responsive --- */
+        @media (max-width: 640px) {
+            .type-selector { flex-direction: column; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Data Ingestion API</h1>
+    <p>CSV Upload, Validation & Ingestion Service</p>
+</header>
+
+<div class="container">
+
+    <!-- Upload Card -->
+    <div class="card">
+        <h2>Upload CSV File</h2>
+
+        <div class="info-bar">
+            <strong>Upload Order:</strong> Upload <strong>Stores</strong> and <strong>Users</strong> first (in any order),
+            then upload <strong>Store-User Mapping</strong> (depends on both).
+        </div>
+
+        <!-- File Type Selector -->
+        <div class="type-selector">
+            <div class="type-btn active" data-type="stores" onclick="selectType(this)">
+                <span class="label">Stores</span>
+                <span class="sub">stores_master.csv</span>
+            </div>
+            <div class="type-btn" data-type="users" onclick="selectType(this)">
+                <span class="label">Users</span>
+                <span class="sub">users_master.csv</span>
+            </div>
+            <div class="type-btn" data-type="mapping" onclick="selectType(this)">
+                <span class="label">Mapping</span>
+                <span class="sub">store_user_mapping.csv</span>
+            </div>
+        </div>
+
+        <!-- Drop Zone -->
+        <div class="drop-zone" id="dropZone">
+            <input type="file" accept=".csv" id="fileInput" onchange="handleFile(this)">
+            <span class="icon">&#128194;</span>
+            <div class="text">Drag & drop a CSV file here, or click to browse</div>
+            <div class="filename" id="fileName"></div>
+        </div>
+
+        <!-- Progress -->
+        <div class="progress-wrap" id="progressWrap">
+            <div class="progress-bar"><div class="fill" id="progressFill" style="width: 100%"></div></div>
+            <div class="progress-text" id="progressText">Uploading and processing...</div>
+        </div>
+
+        <!-- Upload Button -->
+        <button class="upload-btn" id="uploadBtn" onclick="uploadFile()" disabled>
+            Upload & Ingest
+        </button>
+    </div>
+
+    <!-- Results Card -->
+    <div class="card results" id="resultsCard">
+        <h2>Ingestion Results</h2>
+
+        <div id="banner"></div>
+
+        <div class="stats-grid">
+            <div class="stat-card total">
+                <span class="num" id="statTotal">-</span>
+                <span class="lbl">Total Rows</span>
+            </div>
+            <div class="stat-card success">
+                <span class="num" id="statSuccess">-</span>
+                <span class="lbl">Succeeded</span>
+            </div>
+            <div class="stat-card failed">
+                <span class="num" id="statFailed">-</span>
+                <span class="lbl">Failed</span>
+            </div>
+            <div class="stat-card time">
+                <span class="num" id="statTime">-</span>
+                <span class="lbl">Time</span>
+            </div>
+        </div>
+
+        <div class="error-section" id="errorSection" style="display:none">
+            <h3>Validation Errors <span class="badge warn" id="supBadge" style="display:none"></span></h3>
+            <div class="error-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Row</th>
+                            <th>Column</th>
+                            <th>Value</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="errorBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let selectedType = 'stores';
+    let selectedFile = null;
+
+    const endpoints = {
+        stores: '/api/upload/stores',
+        users: '/api/upload/users',
+        mapping: '/api/upload/mapping',
+    };
+
+    // --- File Type Selection ---
+    function selectType(btn) {
+        document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedType = btn.dataset.type;
+    }
+
+    // --- File Handling ---
+    function handleFile(input) {
+        const file = input.files[0];
+        if (!file) return;
+        selectedFile = file;
+        document.getElementById('fileName').textContent = file.name + ' (' + formatSize(file.size) + ')';
+        document.getElementById('uploadBtn').disabled = false;
+    }
+
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    // Drag & Drop
+    const dz = document.getElementById('dropZone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file && file.name.endsWith('.csv')) {
+            selectedFile = file;
+            document.getElementById('fileInput').files = e.dataTransfer.files;
+            document.getElementById('fileName').textContent = file.name + ' (' + formatSize(file.size) + ')';
+            document.getElementById('uploadBtn').disabled = false;
+        }
+    });
+
+    // --- Upload ---
+    async function uploadFile() {
+        if (!selectedFile) return;
+
+        const btn = document.getElementById('uploadBtn');
+        const prog = document.getElementById('progressWrap');
+        const results = document.getElementById('resultsCard');
+
+        btn.disabled = true;
+        btn.textContent = 'Processing...';
+        prog.classList.add('show');
+        results.classList.remove('show');
+        document.getElementById('progressText').textContent = 'Uploading and processing...';
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        try {
+            const resp = await fetch(endpoints[selectedType], {
+                method: 'POST',
+                body: formData,
+            });
+            const data = await resp.json();
+
+            if (!resp.ok) {
+                showError(data.detail || data.message || 'Upload failed');
+                return;
+            }
+
+            // Check if async (background processing)
+            if (data.status === 'processing' && data.task_id) {
+                document.getElementById('progressText').textContent =
+                    `Large file (~${data.estimated_rows.toLocaleString()} rows). Processing in background...`;
+                pollStatus(data.task_id);
+                return;
+            }
+
+            showResults(data);
+        } catch (err) {
+            showError('Network error: ' + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Upload & Ingest';
+        }
+    }
+
+    // --- Poll for async result ---
+    async function pollStatus(taskId) {
+        const poll = async () => {
+            try {
+                const resp = await fetch('/api/upload/status/' + taskId);
+                const data = await resp.json();
+
+                if (data.status === 'processing') {
+                    document.getElementById('progressText').textContent = 'Still processing... (polling every 5s)';
+                    setTimeout(poll, 5000);
+                } else if (data.status === 'completed') {
+                    showResults(data);
+                    document.getElementById('uploadBtn').disabled = false;
+                    document.getElementById('uploadBtn').textContent = 'Upload & Ingest';
+                } else if (data.status === 'error') {
+                    showError(data.message || 'Processing failed');
+                    document.getElementById('uploadBtn').disabled = false;
+                    document.getElementById('uploadBtn').textContent = 'Upload & Ingest';
+                }
+            } catch (err) {
+                document.getElementById('progressText').textContent = 'Poll error, retrying...';
+                setTimeout(poll, 5000);
+            }
+        };
+        poll();
+    }
+
+    // --- Display Results ---
+    function showResults(data) {
+        document.getElementById('progressWrap').classList.remove('show');
+        const results = document.getElementById('resultsCard');
+        results.classList.add('show');
+
+        // Stats
+        document.getElementById('statTotal').textContent = (data.total_rows || 0).toLocaleString();
+        document.getElementById('statSuccess').textContent = (data.successful || 0).toLocaleString();
+        document.getElementById('statFailed').textContent = (data.failed || 0).toLocaleString();
+        document.getElementById('statTime').textContent = (data.time_taken_seconds || 0).toFixed(2) + 's';
+
+        // Banner
+        const banner = document.getElementById('banner');
+        if (data.failed === 0) {
+            banner.innerHTML = `
+                <div class="success-banner">
+                    <span class="check">&#9989;</span>
+                    <div>
+                        <div class="msg">All rows ingested successfully!</div>
+                        <div class="detail">${data.total_rows.toLocaleString()} rows processed in ${data.time_taken_seconds}s</div>
+                    </div>
+                </div>`;
+        } else {
+            banner.innerHTML = `
+                <div class="success-banner" style="background: linear-gradient(135deg,#fffff0,#fefcbf); border-color: #ecc94b;">
+                    <span class="check">&#9888;&#65039;</span>
+                    <div>
+                        <div class="msg" style="color: #975a16;">${data.successful.toLocaleString()} rows ingested, ${data.failed.toLocaleString()} rows failed validation</div>
+                        <div class="detail" style="color: #b7791f;">Failed rows were skipped. See error details below.</div>
+                    </div>
+                </div>`;
+        }
+
+        // Supervisor warnings badge
+        const supBadge = document.getElementById('supBadge');
+        if (data.supervisor_warnings && data.supervisor_warnings > 0) {
+            supBadge.style.display = 'inline-block';
+            supBadge.textContent = data.supervisor_warnings + ' supervisor warning(s)';
+        } else {
+            supBadge.style.display = 'none';
+        }
+
+        // Errors table
+        const errSection = document.getElementById('errorSection');
+        const errBody = document.getElementById('errorBody');
+        const errs = data.errors || [];
+
+        if (errs.length > 0) {
+            errSection.style.display = 'block';
+            errBody.innerHTML = errs.map(e => `
+                <tr>
+                    <td class="row-num">${e.row}</td>
+                    <td class="col-name">${escHtml(e.column)}</td>
+                    <td class="val" title="${escHtml(e.value)}">${escHtml(truncate(e.value, 60))}</td>
+                    <td class="reason">${escHtml(e.reason)}</td>
+                </tr>
+            `).join('');
+        } else {
+            errSection.style.display = 'none';
+        }
+
+        results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function showError(msg) {
+        document.getElementById('progressWrap').classList.remove('show');
+        const results = document.getElementById('resultsCard');
+        results.classList.add('show');
+        document.getElementById('banner').innerHTML = `
+            <div class="error-banner">
+                <div class="msg">${escHtml(msg)}</div>
+            </div>`;
+        document.getElementById('statTotal').textContent = '-';
+        document.getElementById('statSuccess').textContent = '-';
+        document.getElementById('statFailed').textContent = '-';
+        document.getElementById('statTime').textContent = '-';
+        document.getElementById('errorSection').style.display = 'none';
+    }
+
+    function escHtml(str) {
+        if (!str) return '';
+        const d = document.createElement('div');
+        d.textContent = String(str);
+        return d.innerHTML;
+    }
+
+    function truncate(str, max) {
+        if (!str) return '';
+        str = String(str);
+        return str.length > max ? str.slice(0, max) + '...' : str;
+    }
+</script>
+
+</body>
+</html>
